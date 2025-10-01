@@ -1,0 +1,64 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_DB: ${DB_NAME:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  waha:
+    image: devlikeapro/waha:latest
+    ports:
+      - "3000:3000"
+    volumes:
+      - waha_sessions:/app/.sessions
+    # command: ["--http", "0.0.0.0:3000"]
+
+  api:
+    build:
+      context: .
+      target: development  # Using development target for dev
+    environment:
+      NODE_ENV: development
+      PORT: 4000
+      DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@db:5432/${DB_NAME:-postgres}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-changeme-accessbdvbbfdsbfsfdvbevsd}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-changeme-refreshaccessbdvbbfdsbfsfdvbevsd}
+      JWT_ACCESS_TTL: 15m
+      JWT_REFRESH_TTL: 7d
+      WAHA_BASE_URL: http://waha:3000
+      WAHA_API_KEY: ${WAHA_API_KEY:-wi8xAElZo1XVMPYZgiHuToK5oXFHHdPr}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-changeme-webhook}
+      ALLOWED_ORIGINS: http://localhost:5173,http://localhost:3000
+    ports:
+      - "4000:4000"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
+      waha:
+        condition: service_started
+    command: npm run start:dev
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:4000/health', (res) => process.exit(res.statusCode === 200 ? 0 : 1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  db_data:
+  waha_sessions:
+
+
