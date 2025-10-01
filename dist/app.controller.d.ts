@@ -3,4 +3,10 @@ export declare class AppController {
     private readonly appService;
     constructor(appService: AppService);
     getHello(): string;
+    health(): {
+        status: string;
+        statusCode: number;
+        timestamp: string;
+        uptime: number;
+    };
 }

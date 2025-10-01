@@ -1,23 +1,47 @@
-# generated-with-ai
-FROM node:20-alpine AS base
+# Development stage
+FROM node:20-alpine AS development
 WORKDIR /app
 
-COPY package.json package-lock.json* ./
-RUN npm ci --omit=dev
+# Install dependencies
+COPY package*.json ./
+RUN npm install --legacy-peer-deps
 
-FROM node:20-alpine AS build
-WORKDIR /app
+# Copy source
 COPY . .
-RUN npm ci && npm run prisma:generate && npm run build
 
-FROM node:20-alpine AS runtime
+# Build and run in development
+CMD ["npm", "run", "start:dev"]
+
+# Production build stage
+FROM node:20-alpine AS builder
 WORKDIR /app
-ENV NODE_ENV=production
-COPY --from=base /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
-COPY --from=build /app/prisma ./prisma
 
+# Install dependencies
+COPY package*.json ./
+RUN npm install --legacy-peer-deps
+
+# Copy and build
+COPY . .
+RUN npm run build
+
+# Production runtime
+FROM node:20-alpine AS production
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+# Install production dependencies only
+COPY package*.json ./
+RUN npm install --legacy-peer-deps
+
+# Copy built app
+COPY --from=builder /app/dist ./dist
+
+# Expose port
 EXPOSE 4000
+
+# Start the application
+# TypeORM will auto-sync in dev or use migrations in prod
 CMD ["node", "dist/main.js"]
 
 
